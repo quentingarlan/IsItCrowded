@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 9 64 64">
+  <!-- Foule simplifiée pour rester lisible en 16 px. -->
+  <g fill="#5fb0d0" stroke="#111" stroke-width="4" stroke-linejoin="round">
+    <path d="M13 48V40a9 9 0 0 1 18 0v8zM33 48V40a9 9 0 0 1 18 0v8z" />
+    <circle cx="22" cy="25" r="6" />
+    <circle cx="42" cy="25" r="6" />
+    <path d="M3 61V52a9 9 0 0 1 18 0v9zM23 61V52a9 9 0 0 1 18 0v9zM43 61V52a9 9 0 0 1 18 0v9z" />
+    <circle cx="12" cy="38" r="6" />
+    <circle cx="32" cy="38" r="6" />
+    <circle cx="52" cy="38" r="6" />
+  </g>
+</svg>

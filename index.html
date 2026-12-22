@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crowded – l'intérêt pour les sites touristiques</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1><img src="/icon.svg" alt="" width="36" height="36" />Crowded</h1>
+        <p>
+          Quels sites touristiques attirent plus l'attention que d'habitude ?
+        </p>
+        <p class="note">
+          Indicateur indirect : consultations des pages Wikipédia en 6 langues
+          (le français compte triple), pas le nombre de visiteurs sur place.
+        </p>
+      </header>
+      <ul id="legend" aria-label="Légende"></ul>
+      <p id="status" role="status">Chargement…</p>
+      <button id="retry" type="button" hidden>Réessayer</button>
+      <ol id="places"></ol>
+    </aside>
+    <main id="map" aria-label="Carte des sites touristiques"></main>
+  </body>
+</html>
