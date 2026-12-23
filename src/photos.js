@@ -1,10 +1,18 @@
+const BATCH = 50; // titres au plus par appel (limite de l'API)
+
 /**
  * Photo principale de chaque article français, servie directement par Wikimedia.
  * `page` mène à la fiche du fichier, où figurent l'auteur et la licence.
- * @param articles 50 titres au plus (limite de l'API)
  * @returns {Promise<Map<string, { src: string, page: string }>>} titre -> photo
  */
 export async function fetchPhotos(articles, fetchFn = fetch) {
+  const batches = [];
+  for (let i = 0; i < articles.length; i += BATCH) batches.push(articles.slice(i, i + BATCH));
+  const maps = await Promise.all(batches.map((batch) => fetchBatch(batch, fetchFn)));
+  return new Map(maps.flatMap((map) => [...map]));
+}
+
+async function fetchBatch(articles, fetchFn) {
   const params = new URLSearchParams({
     action: "query",
     format: "json",

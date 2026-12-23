@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Crowded – Quand visiter 18 sites touristiques en France au calme ?</title>
+    <title>Crowded – Quand visiter 107 sites touristiques en France et chez ses voisins au calme ?</title>
     <meta
       name="description"
-      content="Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France."
+      content="Tour Eiffel, Louvre, Mont-Saint-Michel, Alhambra, Tour de Londres, Chillon… Les mois les plus calmes pour visiter 107 sites en France, Espagne, Suisse, Belgique et Angleterre."
     />
     <link rel="canonical" href="https://isitcrowded.sitedemalade.com/" />
 
@@ -14,10 +14,10 @@
     <meta property="og:site_name" content="Crowded" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:url" content="https://isitcrowded.sitedemalade.com/" />
-    <meta property="og:title" content="Quand visiter les sites touristiques français au calme ?" />
+    <meta property="og:title" content="Quand visiter les sites touristiques de France et de ses voisins au calme ?" />
     <meta
       property="og:description"
-      content="Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France."
+      content="Tour Eiffel, Louvre, Mont-Saint-Michel, Alhambra, Tour de Londres, Chillon… Les mois les plus calmes pour visiter 107 sites en France, Espagne, Suisse, Belgique et Angleterre."
     />
     <meta property="og:image" content="https://isitcrowded.sitedemalade.com/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -31,7 +31,7 @@
         "@type": "WebApplication",
         "name": "Crowded",
         "url": "https://isitcrowded.sitedemalade.com/",
-        "description": "Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France.",
+        "description": "Tour Eiffel, Louvre, Mont-Saint-Michel, Alhambra, Tour de Londres, Chillon… Les mois les plus calmes pour visiter 107 sites en France, Espagne, Suisse, Belgique et Angleterre.",
         "applicationCategory": "TravelApplication",
         "operatingSystem": "Web",
         "inLanguage": "fr",
@@ -45,24 +45,25 @@
     <aside>
       <header>
         <h1><img src="/icon.svg" alt="" width="36" height="36" />Crowded</h1>
-        <p>Quand visiter les sites touristiques français au calme ?</p>
+        <p>Quand visiter les sites touristiques de France et de ses voisins au calme ?</p>
         <p class="note">
-          Profil des années passées, pas du temps réel. Entrées réelles à Orléans
-          et en Isère ; ailleurs, estimation d'après les stations voisines ou les
-          hôtels du département.
+          Profil des années passées, pas du temps réel. Selon les sites : entrées
+          réelles, ou estimation d'après les stations voisines ou les hôtels des
+          environs. Chaque fiche indique sa méthode.
         </p>
       </header>
       <section id="calendar" hidden>
-        <h2>Vacances et jours fériés</h2>
+        <h2>Vacances et jours fériés en France</h2>
         <ul></ul>
         <p class="note">Plus de monde probable sur place. Sources : Éducation nationale, api.gouv.fr.</p>
       </section>
-      <label id="when">Quand y aller ? <select id="month"></select></label>
+      <label class="filter">Quand y aller ? <select id="month"></select></label>
+      <label class="filter">Où ? <select id="country"></select></label>
       <ul id="legend" aria-label="Légende"></ul>
       <ol id="places"></ol>
       <p class="note">
         Écart avec la moyenne de chaque site, pas un nombre de visiteurs.
-        Données ouvertes (ODbL, Etalab) : <span id="sources"></span>.
+        Données ouvertes (ODbL, Etalab, CC BY, OGL) : <span id="sources"></span>.
       </p>
       <noscript>Cette carte a besoin de JavaScript pour s'afficher.</noscript>
     </aside>

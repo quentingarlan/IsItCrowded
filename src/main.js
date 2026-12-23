@@ -11,12 +11,16 @@ import { places, SOURCES } from "./places.js";
 
 const listEl = document.querySelector("#places");
 const monthEl = document.querySelector("#month");
+const countryEl = document.querySelector("#country");
 const list = new Intl.ListFormat("fr-FR");
 const today = parisDay(Date.now());
 let photos = new Map(); // titre français -> photo
 
+/** Sites du pays choisi ; tous si aucun ne l'est. */
+const shownPlaces = () => places.filter((p) => !countryEl.value || SOURCES[p.source].country === countryEl.value);
+
 const map = L.map("map");
-map.fitBounds(places.map((p) => [p.lat, p.lon]), { padding: [30, 30] });
+const fitMap = () => map.fitBounds(shownPlaces().map((p) => [p.lat, p.lon]), { padding: [30, 30] });
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -89,6 +93,11 @@ function popup(place, month) {
       name: monthName,
     }),
   );
+  for (const { text, url } of place.tips ?? []) {
+    const tip = el("p", null, `${text} `);
+    tip.append(externalLink("Source", url));
+    root.append(tip);
+  }
   // Certaines sources ne publient que des totaux mensuels.
   if (days) {
     const calmDays = calmestDays(days, place.closed);
@@ -104,11 +113,11 @@ function popup(place, month) {
 function render() {
   const month = Number(monthEl.value);
   // Les plus calmes d'abord ; les sites fermés ou sans donnée ce mois-là à la fin.
-  const rows = places
+  const rows = shownPlaces()
     .map((place) => ({ place, ratio: attendance.places[place.name].months[month] }))
     .sort((a, b) => (a.ratio || Number.MAX_VALUE) - (b.ratio || Number.MAX_VALUE));
 
-  // Garde ouverte la fiche consultée quand on change de mois.
+  // Garde ouverte la fiche consultée quand on change de mois ou de pays.
   const opened = markers.getLayers().find((m) => m.isPopupOpen())?.options.place;
   markers.clearLayers();
   listEl.replaceChildren();
@@ -178,6 +187,13 @@ async function loadCalendar() {
 for (let month = 0; month < 12; month++) monthEl.add(new Option(monthName(month), month));
 monthEl.value = Number(today.slice(5, 7)) - 1;
 monthEl.addEventListener("change", render);
+countryEl.add(new Option("Tous les pays", ""));
+for (const country of new Set(Object.values(SOURCES).map((s) => s.country))) countryEl.add(new Option(country));
+countryEl.addEventListener("change", () => {
+  map.closePopup();
+  fitMap();
+  render();
+});
 document.querySelector("#legend").replaceChildren(
   ...Object.entries(LEVELS).map(([key, { label }]) => {
     const item = el("li");
@@ -188,6 +204,7 @@ document.querySelector("#legend").replaceChildren(
 document.querySelector("#sources").append(
   ...Object.values(SOURCES).flatMap(({ name, url }, i) => [i ? ", " : "", externalLink(name, url)]),
 );
+fitMap();
 render();
 loadPhotos();
 loadCalendar();

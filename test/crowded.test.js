@@ -95,12 +95,24 @@ test("attendance.json couvre chaque lieu, et le jour de fermeture y est le plus 
   assert.deepEqual(Object.keys(data), places.map((p) => p.name));
   assert.deepEqual(Object.keys(periods), Object.keys(SOURCES));
   for (const { name, closed, source } of places) {
-    assert.ok(SOURCES[source], name);
+    assert.ok(SOURCES[source]?.country, name);
     const { months, days } = data[name];
     assert.equal(months.length, 12);
     if (days) assert.equal(days.length, 7);
     if (closed != null) assert.equal(days.indexOf(Math.min(...days)), closed, name);
   }
+});
+
+test("photos : au-delà de 50 articles, plusieurs appels", async () => {
+  const titles = Array.from({ length: 51 }, (_, i) => `T${i}`);
+  const sizes = [];
+  const photos = await fetchPhotos(titles, async (url) => {
+    const asked = new URL(url).searchParams.get("titles").split("|");
+    sizes.push(asked.length);
+    return Response.json({ query: { pages: asked.map((title) => ({ title, pageimage: "a.jpg", thumbnail: { source: "a" } })) } });
+  });
+  assert.deepEqual(sizes, [50, 1]);
+  assert.equal(photos.size, 51);
 });
 
 const schoolRow = (description, start, end, zone, population = "-") => ({
