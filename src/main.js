@@ -201,8 +201,9 @@ document.querySelector("#legend").replaceChildren(
     return item;
   }),
 );
+// Une source peut servir à plusieurs pays (Eurostat).
 document.querySelector("#sources").append(
-  ...Object.values(SOURCES).flatMap(({ name, url }, i) => [i ? ", " : "", externalLink(name, url)]),
+  ...[...new Map(Object.values(SOURCES).map((s) => [s.url, s.name]))].flatMap(([url, name], i) => [i ? ", " : "", externalLink(name, url)]),
 );
 fitMap();
 render();

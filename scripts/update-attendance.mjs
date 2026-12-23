@@ -5,9 +5,10 @@
 // Sources ouvertes, sans clé (voir README). En France : validations d'Île-de-France
 // Mobilités sur 12 mois ; entrées des musées de l'Isère et des sites d'Orléans, et
 // nuitées d'hôtel par département (Insee) sur les 4 dernières années complètes.
-// Chez les voisins : nuitées par ville (Espagne), commune (Suisse) ou province (Belgique),
-// entrées des musées nationaux anglais.
-// S'y ajoutent les entrées d'Océanopolis et d'Andalousie, recopiées de rapports annuels.
+// Chez les voisins : nuitées par ville (Espagne), commune (Suisse), province (Belgique) ou
+// région (Allemagne), entrées des musées nationaux anglais.
+// S'y ajoutent les entrées d'Océanopolis, d'Andalousie et des musées d'État italiens,
+// recopiées de rapports annuels.
 import { writeFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { agreement, entryDays, entryMonths, stationProfile } from "../src/attendance.js";
@@ -237,14 +238,14 @@ async function loadBfs() {
   return recentYears("bfs", totals);
 }
 
-/** Belgique : nuitées par province, tous hébergements (les hôtels seuls ne sont pas publiés). */
-async function loadEurostat() {
+/** Belgique et Allemagne : nuitées par province ou région, tous hébergements (les hôtels seuls ne sont pas publiés). */
+async function loadEurostat(source) {
   const params = new URLSearchParams({ format: "JSON", unit: "NR", c_resid: "TOTAL", nace_r2: "I551-I553" });
-  for (const id of idsOf("eurostat")) params.append("geo", id);
+  for (const id of idsOf(source)) params.append("geo", id);
   const cube = await (await get(`https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/tour_occ_nin2m?${params}`)).json();
   const totals = {};
   for (const { geo, time, month, value } of cells(cube)) if (month !== "TOTAL") addTotal(totals, geo, time, Number(month.slice(1)), value);
-  return recentYears("eurostat", totals);
+  return recentYears(source, totals);
 }
 
 /** Un fichier d'une archive ZIP (les tableurs ODS en sont). */
@@ -319,10 +320,71 @@ const andalousie = {
   profile: (place) => ({ months: checkedMonths(place, ANDALOUSIE[place.ids[0]]), days: null }),
 };
 
-const [idfm, isere, orleans, insee, ine, bfs, eurostat, dcms] = await Promise.all(
-  [loadIdfm, loadIsere, loadOrleans, loadInsee, loadIne, loadBfs, loadEurostat, loadDcms].map((load) => load()),
-);
-const loaded = { idfm, isere, orleans, brest, insee, andalousie, ine, bfs, eurostat, dcms };
+// Entrées mensuelles des musées, monuments et sites archéologiques d'État italiens, 2023 à
+// 2025 : « Serie regionale mensile », tableau 5 de chaque enquête annuelle du ministère
+// de la Culture. Rien n'est publié par site et par mois.
+const ITALIE = {
+  LAZIO: [
+    [1746098, 2023942, 2663801, 2982578, 2924286, 2784380, 2180547, 2303076, 2292221, 2250960, 1635620, 1634466],
+    [1944284, 2015386, 2518135, 3562827, 2931994, 2704357, 2524116, 2452205, 2698479, 2741673, 1886847, 1748928],
+    [1714042, 2080317, 2708346, 3120356, 3132188, 2991677, 2745539, 2706639, 3015937, 2978083, 2058059, 1957030],
+  ],
+  TOSCANA: [
+    [446965, 468305, 688683, 1016358, 918357, 852856, 790283, 835719, 834476, 789330, 504682, 494588],
+    [422136, 535587, 750214, 1023363, 1062599, 876510, 841209, 828578, 833872, 801097, 577729, 554001],
+    [504442, 619648, 818699, 1051988, 951614, 823328, 818405, 825891, 847118, 826685, 570471, 591308],
+  ],
+  CAMPANIA: [
+    [451244, 450089, 822667, 1308432, 1244965, 1064825, 971987, 1048663, 1006827, 1067502, 491292, 492049],
+    [431360, 507614, 862502, 1376008, 1273172, 995972, 852795, 910754, 976910, 1079998, 565180, 456209],
+    [456316, 515256, 835306, 1347591, 1259617, 987070, 830965, 906865, 988462, 1013551, 516183, 511528],
+  ],
+  LOMBARDIA: [
+    [115126, 120474, 172686, 250706, 214651, 173670, 170926, 191955, 171215, 171497, 131712, 121557],
+    [120250, 130247, 196060, 251354, 242716, 200000, 205122, 192496, 184979, 186734, 143122, 126851],
+    [135831, 146329, 210553, 280843, 248840, 187072, 196490, 220796, 200588, 216229, 155011, 149377],
+  ],
+  VENETO: [
+    [60452, 75179, 91844, 129553, 108064, 84425, 69926, 79371, 83906, 97297, 70109, 60342],
+    [57424, 79179, 99773, 129998, 116084, 85559, 72956, 79710, 90779, 98371, 70311, 55309],
+    [59454, 71020, 95948, 129221, 114584, 89001, 84335, 85359, 90775, 96833, 63525, 54505],
+  ],
+  FRIULI: [
+    [63870, 59426, 112821, 198467, 161257, 133870, 146909, 176610, 136220, 114822, 59816, 71696],
+    [71563, 85845, 132305, 181900, 167130, 132765, 145453, 178648, 137173, 126379, 90672, 93956],
+    [69516, 76172, 128077, 198076, 175600, 134005, 159473, 195242, 147837, 129963, 76763, 93618],
+  ],
+  EMILIA: [
+    [61085, 64055, 99387, 187601, 100727, 73115, 57937, 75750, 82807, 92055, 70167, 67789],
+    [50583, 56553, 106110, 154053, 125419, 72049, 54790, 72168, 79265, 73088, 70091, 53000],
+    [56924, 58410, 107230, 163261, 137263, 76990, 65794, 84062, 85408, 91898, 70002, 60521],
+  ],
+  MARCHE: [
+    [25306, 19364, 42836, 79648, 52826, 39145, 43251, 68690, 40631, 32406, 25189, 29102],
+    [25134, 25897, 58727, 80417, 66842, 41220, 48040, 67760, 49169, 34493, 30460, 27816],
+    [27519, 27672, 49698, 77982, 63180, 37960, 46175, 65512, 43960, 30964, 23721, 28577],
+  ],
+  PUGLIA: [
+    [26241, 25942, 55575, 102433, 81990, 59430, 40634, 67433, 59749, 57796, 30379, 23650],
+    [17594, 19552, 48579, 107408, 113399, 52041, 41732, 63457, 65220, 67078, 35012, 22961],
+    [19351, 19882, 48857, 110009, 119053, 58596, 43370, 68582, 67679, 64257, 32098, 30235],
+  ],
+  CALABRIA: [
+    [16734, 14092, 24041, 63298, 65076, 51515, 49994, 109087, 52670, 34915, 21591, 19994],
+    [15533, 18079, 36148, 62103, 63089, 44682, 62938, 132936, 63958, 40670, 23540, 20307],
+    [22744, 19870, 36352, 65846, 71235, 51720, 90774, 140235, 66592, 42748, 23325, 25585],
+  ],
+};
+const mic = {
+  start: "2023-01-01",
+  end: "2025-12-31",
+  profile: (place) => ({ months: checkedMonths(place, ITALIE[place.ids[0]]), days: null }),
+};
+
+const [idfm, isere, orleans, insee, ine, bfs, eurostat, dcms, eurostatDe] = await Promise.all([
+  loadIdfm(), loadIsere(), loadOrleans(), loadInsee(), loadIne(), loadBfs(), loadEurostat("eurostat"), loadDcms(), loadEurostat("eurostatDe"),
+]);
+const loaded = { idfm, isere, orleans, brest, insee, andalousie, ine, bfs, eurostat, dcms, eurostatDe, mic };
 const attendance = {
   periods: Object.fromEntries(Object.entries(loaded).map(([key, { start, end }]) => [key, { start, end }])),
   places: Object.fromEntries(places.map((place) => [place.name, loaded[place.source].profile(place)])),
