@@ -60,8 +60,11 @@ try {
     # Les assets (noms uniques) d'abord, index.html ensuite : jamais de page qui
     # reference un fichier absent. Les anciens fichiers partent en dernier.
     Invoke-Aws s3 sync (Join-Path $Dist 'assets') "s3://$bucket/assets" --cache-control 'public,max-age=31536000,immutable'
+    # Copie complete des pages : --size-only raterait une page modifiee de meme taille.
+    Invoke-Aws s3 cp (Join-Path $Dist 'sites') "s3://$bucket/sites" --recursive --cache-control 'no-cache'
+    Invoke-Aws s3 cp (Join-Path $Dist 'sitemap.xml') "s3://$bucket/sitemap.xml" --cache-control 'no-cache'
     Invoke-Aws s3 cp (Join-Path $Dist 'index.html') "s3://$bucket/index.html" --cache-control 'no-cache'
-    Invoke-Aws cloudfront create-invalidation --distribution-id $distribution --paths '/index.html' '/' --output json | Out-Null
+    Invoke-Aws cloudfront create-invalidation --distribution-id $distribution --paths '/index.html' '/' '/sites/*' '/sitemap.xml' --output json | Out-Null
     Invoke-Aws s3 sync $Dist "s3://$bucket" --delete --size-only
 
     Write-Host "En ligne : https://$DomainName"

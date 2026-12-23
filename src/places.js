@@ -14,6 +14,12 @@ export const SOURCES = {
   mic: { country: "Italie", name: "Ministero della Cultura", url: "https://statistica.cultura.gov.it/?page_id=616", method: "Estimation d'après les entrées de tous les musées d'État de la région" },
 };
 
+/** Identifiant dans l'adresse de la page. Il vient du nom : renommer un site change son adresse. */
+export const slugOf = ({ name }) =>
+  name.toLowerCase().replaceAll("œ", "oe").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** « .html » explicite : S3 ne sert pas d'index dans un sous-dossier. */
+export const pathOf = (place) => `/sites/${slugOf(place)}.html`;
+
 // Seulement les sites dont les données suivent vraiment les visiteurs (voir README).
 // `ids` : identifiants dans la source : station (idfm), numéro (isere), nom (orleans,
 // brest, andalousie, dcms), département (insee), point touristique (ine), commune (bfs)

@@ -181,6 +181,15 @@ Chargés à chaque visite, sans clé, depuis data.education.gouv.fr (zones A, B 
 et calendrier.api.gouv.fr (métropole, sans les deux jours propres à
 l'Alsace-Moselle). Si une source échoue, sa ligne est simplement absente.
 
+## Référencement
+
+`npm run build` crée une page HTML par site (`/sites/colisee-rome.html`), à partir du modèle
+`site.html` et de `src/page.js` : mois et jours calmes, tableau, source, sites proches, titre,
+description et données structurées. L'accueil liste toutes ces pages et `sitemap.xml` est généré.
+Tout est lisible sans JavaScript, sauf la photo.
+
+L'adresse vient du nom du site : le renommer crée une nouvelle adresse et supprime l'ancienne.
+
 ## Photos
 
 La photo de chaque fiche est l'image principale de l'article Wikipédia français. Elle

@@ -7,7 +7,7 @@ import { barChart, describeRatio } from "./chart.js";
 import { formatDay, formatMonthYear, monthName, weekdayName } from "./dates.js";
 import { fetchNextPublicHoliday, fetchSchoolHolidays, parisDay } from "./holidays.js";
 import { fetchPhotos } from "./photos.js";
-import { places, SOURCES } from "./places.js";
+import { pathOf, places, slugOf, SOURCES } from "./places.js";
 
 const listEl = document.querySelector("#places");
 const monthEl = document.querySelector("#month");
@@ -106,8 +106,19 @@ function popup(place, month) {
       : "Peu d'écart d'un jour à l'autre.";
     root.append(barChart({ title: "Quel jour ?", advice: advice + closing, ratios: days, calm: calmDays, name: weekdayName, closed: place.closed }));
   }
-  root.append(sourceNote(place));
+  const page = el("a", null, "Fiche complète");
+  page.href = pathOf(place);
+  const more = el("p");
+  more.append(page);
+  root.append(more, sourceNote(place));
   return root;
+}
+
+/** Centre la carte sur le site et ouvre sa fiche. */
+function openPlace(place) {
+  // Sans animation, sinon elle annule le recentrage de la carte sur la fiche.
+  map.setView([place.lat, place.lon], Math.max(map.getZoom(), 13), { animate: false });
+  markers.getLayers().find((m) => m.options.place === place)?.openPopup();
 }
 
 function render() {
@@ -139,11 +150,7 @@ function render() {
     button.type = "button";
     button.title = label;
     button.append(badge(key), el("span", "name", place.name), el("span", "change", formatChange(ratio)));
-    button.addEventListener("click", () => {
-      // Sans animation, sinon elle annule le recentrage de la carte sur la fiche.
-      map.setView([place.lat, place.lon], Math.max(map.getZoom(), 13), { animate: false });
-      marker.openPopup();
-    });
+    button.addEventListener("click", () => openPlace(place));
     const item = el("li");
     item.append(button);
     listEl.append(item);
@@ -207,5 +214,8 @@ document.querySelector("#sources").append(
 );
 fitMap();
 render();
+// « Voir sur la carte » depuis la page d'un site.
+const linked = places.find((p) => slugOf(p) === location.hash.slice(1));
+if (linked) openPlace(linked);
 loadPhotos();
 loadCalendar();

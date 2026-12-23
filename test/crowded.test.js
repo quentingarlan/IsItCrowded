@@ -5,7 +5,8 @@ import { agreement, calmestDays, calmestMonths, entryDays, entryMonths, levelOf,
 import { weekdayName } from "../src/dates.js";
 import { fetchNextPublicHoliday, fetchSchoolHolidays } from "../src/holidays.js";
 import { fetchPhotos } from "../src/photos.js";
-import { places, SOURCES } from "../src/places.js";
+import { ORIGIN, renderIndex, renderPage, renderSitemap } from "../src/page.js";
+import { pathOf, places, slugOf, SOURCES } from "../src/places.js";
 
 /** Une année de validations, du 1er juillet 2025 au 30 juin 2026 ; `count(mois, jour)`, 0 = janvier et lundi. */
 function year(count) {
@@ -101,6 +102,25 @@ test("attendance.json couvre chaque lieu, et le jour de fermeture y est le plus 
     if (days) assert.equal(days.length, 7);
     if (closed != null) assert.equal(days.indexOf(Math.min(...days)), closed, name);
   }
+});
+
+test("pages : une adresse unique par site, liée depuis l'accueil et le sitemap", () => {
+  const attendance = JSON.parse(readFileSync(new URL("../src/attendance.json", import.meta.url), "utf8"));
+  assert.equal(slugOf({ name: "Sacré-Cœur (d'Été)" }), "sacre-coeur-d-ete");
+  assert.equal(new Set(places.map(slugOf)).size, places.length);
+  const [index, sitemap] = [renderIndex(), renderSitemap()];
+  const titles = new Set();
+  for (const place of places) {
+    const path = pathOf(place);
+    assert.match(path, /^\/sites\/[a-z0-9-]+\.html$/);
+    assert.ok(index.includes(`href="${path}"`) && sitemap.includes(`<loc>${ORIGIN}${path}</loc>`), place.name);
+    const { head, body } = renderPage(place, attendance);
+    assert.ok(head.includes(`<link rel="canonical" href="${ORIGIN}${path}" />`));
+    assert.doesNotMatch(head + body, /undefined|NaN|null|Infinity/, place.name);
+    JSON.parse(head.match(/ld\+json">(.*?)<\/script>/s)[1]);
+    titles.add(head.match(/<title>(.*?)<\/title>/)[1]);
+  }
+  assert.equal(titles.size, places.length);
 });
 
 test("photos : au-delà de 50 articles, plusieurs appels", async () => {

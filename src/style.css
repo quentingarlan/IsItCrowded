@@ -87,6 +87,29 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .bar.calm { background: #257de0; }
 .bar.missing { border: 1px dashed #8a8a8a; border-bottom: 0; background: none; }
 
+#all { margin: 14px 0; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px; }
+#all summary { cursor: pointer; font-weight: 600; }
+#all h3 { margin: 10px 0 2px; font-size: 13px; }
+#all li { margin: 4px 0; }
+
+/* Page d'un site (site.html). */
+body.site { display: block; height: auto; }
+.site main { max-width: 680px; margin: 0 auto; padding: 20px; }
+.site nav { color: var(--ink-2); font-size: 13px; }
+.site h1 { display: block; margin: 12px 0; line-height: 1.25; }
+.site h2 { margin: 28px 0 8px; font-size: 18px; }
+.site .level { font-weight: 600; }
+.site .photo { margin: 16px 0; }
+.site .photo img { display: block; width: 100%; max-height: 340px; object-fit: cover; border-radius: 6px; background: var(--line); }
+.site .photo figcaption { font-size: 12px; }
+.site li { margin: 6px 0; }
+.site table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.site caption { padding-bottom: 6px; color: var(--ink-2); font-size: 13px; text-align: left; }
+.site th, .site td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); text-align: left; }
+.site th { font-weight: 400; }
+.site .gauge { width: 35%; }
+.site .bar { display: block; height: 14px; border-radius: 0 4px 4px 0; }
+
 @media (max-width: 720px) {
   body { grid-template-columns: 1fr; grid-template-rows: 50vh 1fr; }
   main { order: -1; }
