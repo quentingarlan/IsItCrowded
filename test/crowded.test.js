@@ -1,123 +1,144 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { analyze, levelOf, median } from "../src/stats.js";
-import { combine, fetchAllLanguages, fetchPageviews } from "../src/wikipedia.js";
+import { agreement, calmestDays, calmestMonths, entryDays, entryMonths, levelOf, median, stationProfile } from "../src/attendance.js";
+import { weekdayName } from "../src/dates.js";
+import { fetchNextPublicHoliday, fetchSchoolHolidays } from "../src/holidays.js";
+import { fetchPhotos } from "../src/photos.js";
+import { places, SOURCES } from "../src/places.js";
 
-const busy = (status) => new Response("", { status, headers: { "retry-after": "0" } });
+/** Une année de validations, du 1er juillet 2025 au 30 juin 2026 ; `count(mois, jour)`, 0 = janvier et lundi. */
+function year(count) {
+  const days = {};
+  for (let time = Date.UTC(2025, 6, 1); time <= Date.UTC(2026, 5, 30); time += 86_400_000) {
+    const date = new Date(time);
+    days[date.toISOString().slice(0, 10)] = count(date.getUTCMonth(), (date.getUTCDay() + 6) % 7);
+  }
+  return days;
+}
 
-const DAYS = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 8).padStart(2, "0")}`); // 8 -> 21
-const language = (lang, perDay, days = DAYS) => ({
-  lang, title: lang, views: Object.fromEntries(days.map((d) => [d, perDay])), published: new Set(days),
-});
-const year = (perWeek) => Array(52).fill(perWeek);
-const END = "2026-12-20";
-
-test("médiane paire et impaire", () => {
+test("médiane paire, impaire et vide", () => {
   assert.equal(median([3, 1, 2]), 2);
   assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), 0);
 });
 
-test("la basse saison ressort par rapport à l'année", () => {
-  const weeks = [...Array(12).fill(280), ...Array(40).fill(700)];
-  const stats = analyze([language("fr", 40)], { fr: weeks }, END);
-  assert.equal(stats.ratio, 0.4);
-  assert.equal(stats.level, "muchLess");
-  assert.equal(stats.end, "2026-12-21");
-  assert.equal(stats.start, "2026-12-15");
+test("seuils des niveaux", () => {
+  assert.deepEqual([0.9, 0.91, 1.09, 1.1, 0, null].map(levelOf), ["less", "normal", "normal", "more", "closed", "unknown"]);
 });
 
-test("le français pèse trois fois plus", () => {
-  // Même volume habituel ; le français double, l'anglais est stable.
-  const stats = analyze([language("fr", 200), language("en", 100)], { fr: year(700), en: year(700) }, END);
-  assert.equal(stats.ratio, (3 * 1400 + 700) / (3 * 700 + 700));
-  assert.deepEqual(stats.byLanguage.map((l) => l.views), [1400, 700]); // vues réelles affichées
+test("profil : mois et jours séparés, jour de grève ignoré", () => {
+  const days = year((month, day) => (month === 0 ? 500 : 1000) * (day === 0 ? 0.5 : 1));
+  days["2025-10-02"] = 3;
+  const { months, days: week } = stationProfile([days]);
+  assert.equal(months[0], 0.52);
+  assert.ok(months.slice(1).every((ratio) => ratio === 1.04));
+  assert.equal(week[0], 0.54); // la baisse de janvier ne touche pas les jours
+  assert.ok(week.slice(1).every((ratio) => ratio === 1.08));
 });
 
-test("s'arrête au dernier jour publié dans toutes les langues", () => {
-  const stats = analyze([language("fr", 100), language("en", 100, DAYS.slice(0, -1))], { fr: year(700), en: year(700) }, END);
-  assert.equal(stats.end, "2026-12-20");
-  assert.equal(stats.ratio, 1);
+test("un mois est écarté si une station du site était fermée ou perturbée", () => {
+  const closed = year((month) => (month === 7 ? 0 : month === 10 ? 300 : 1000));
+  const { months } = stationProfile([year(() => 1000), closed]);
+  assert.deepEqual(months.map((ratio, m) => (ratio === null ? m : -1)).filter((m) => m >= 0), [7, 10]);
+  assert.equal(months[0], 1);
+  // Mois en partie seulement couvert.
+  const partial = year(() => 1000);
+  for (let d = 1; d <= 10; d++) delete partial[`2026-03-${String(d).padStart(2, "0")}`];
+  assert.equal(stationProfile([partial]).months[2], null);
+  assert.throws(() => stationProfile([year(() => 0)]), /exploitable/);
 });
 
-test("une langue sans référence ou sans vues récentes est ignorée des deux côtés", () => {
-  const stats = analyze([language("fr", 100), language("en", 999)], { fr: year(700), en: null, de: year(5000) }, END);
-  assert.equal(stats.ratio, 1);
-  assert.equal(analyze([language("fr", 100)], undefined, END), null);
-  assert.equal(analyze([], { fr: year(700) }, END), null);
-  assert.equal(analyze([language("fr", 100)], { fr: year(0) }, END), null);
+test("mois calmes : dans l'ordre où ils se suivent, sans les mois incomplets", () => {
+  assert.deepEqual(calmestMonths([0.4, 1, 1, 1, 1, 1, 2, 2, 1, 1, 0.5, 0.3]), [10, 11, 0]);
+  assert.deepEqual(calmestMonths([0.4, 0.6, 1, 1, 1, 2, null, null, 1, 1, 0.5, null]), [10, 0, 1]);
+  assert.deepEqual(calmestMonths(Array(12).fill(1)), []);
+  assert.deepEqual(calmestMonths([0, 0, 0.5, 1, 1, 0.6, 1, 2, 0.7, 1, 0, 0]), [8, 2, 5]); // jamais un mois de fermeture
 });
 
-test("la courbe finit par les 7 derniers jours, sans chevauchement", () => {
-  const { series } = analyze([language("fr", 50)], { fr: year(700) }, END);
-  assert.deepEqual(series.slice(-2), [{ date: "2026-12-13", ratio: 1 }, { date: "2026-12-21", ratio: 0.5 }]);
+test("jours calmes : jamais le jour de fermeture", () => {
+  assert.deepEqual(calmestDays([0.5, 1.2, 0.9, 1, 1.1, 1.2, 1.1], 0), [2, 3]);
+  assert.deepEqual(calmestDays([0.5, 1, 1, 1, 1, 1, 1], 0), []); // aucun écart entre jours ouverts
+  assert.equal(weekdayName(0), "lundi");
 });
 
-test("seuils et bruit des petits volumes", () => {
-  assert.equal(levelOf(2000, 1000), "muchMore");
-  assert.equal(levelOf(1250, 1000), "more");
-  assert.equal(levelOf(1100, 1000), "normal");
-  assert.equal(levelOf(800, 1000), "less");
-  assert.equal(levelOf(500, 1000), "muchLess");
-  assert.equal(levelOf(14, 10), "normal");
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+test("entrées réelles : médiane des années, durée des mois neutralisée, mois de fermeture à 0", () => {
+  const flat = DAYS_IN_MONTH.map((n) => n * 10);
+  assert.deepEqual(entryMonths([flat, flat]), Array(12).fill(1));
+  const usual = flat.map((total, m) => (m === 0 ? 5 : m === 7 ? total * 2 : total));
+  const odd = usual.map((total, m) => (m === 3 ? total * 9 : total)); // une année exceptionnelle
+  const months = entryMonths([usual, usual, odd]);
+  assert.equal(months[0], 0);
+  assert.equal(months[7], 1.83); // 2 / moyenne des 11 mois ouverts
+  assert.equal(months[3], months[4]);
 });
 
-test("suit la pagination et signale les erreurs", async () => {
-  const pages = [
-    { query: { pages: [{ title: "A", pageviews: { d: 1 } }, { title: "B" }] }, continue: { pvipcontinue: "B" } },
-    { query: { pages: [{ title: "A" }, { title: "B", pageviews: { d: 2 } }] } },
+test("entrées réelles : jours de fermeture à 0, mois fermés ignorés", () => {
+  const entries = year((month, day) => (month === 0 ? 9999 : day === 0 ? 0 : day === 6 ? 200 : 100));
+  entries["2025-07-07"] = 50; // un lundi exceptionnellement ouvert
+  const days = entryDays(entries, [0, ...Array(11).fill(1)]);
+  assert.equal(days[0], 0);
+  assert.ok(Math.abs(days[6] / days[1] - 2) < 0.05);
+  assert.deepEqual(calmestDays([0, 1, 0.5, 0.6, 1, 1, 2]), [2, 3]);
+});
+
+test("régularité : la paire d'années la plus différente compte", () => {
+  const rising = DAYS_IN_MONTH.map((_, m) => m);
+  assert.ok(Math.abs(agreement([rising, rising.map((v) => v * 3 + 5)]) - 1) < 1e-9);
+  assert.ok(Math.abs(agreement([rising, rising, [...rising].reverse()]) + 1) < 1e-9);
+});
+
+test("attendance.json couvre chaque lieu, et le jour de fermeture y est le plus creux", () => {
+  const { places: data, periods } = JSON.parse(readFileSync(new URL("../src/attendance.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(data), places.map((p) => p.name));
+  assert.deepEqual(Object.keys(periods), Object.keys(SOURCES));
+  for (const { name, closed, source } of places) {
+    assert.ok(SOURCES[source], name);
+    const { months, days } = data[name];
+    assert.equal(months.length, 12);
+    if (days) assert.equal(days.length, 7);
+    if (closed != null) assert.equal(days.indexOf(Math.min(...days)), closed, name);
+  }
+});
+
+const schoolRow = (description, start, end, zone, population = "-") => ({
+  description, population, start_date: `${start}:00:00+00:00`, end_date: `${end}:00:00+00:00`, zones: `Zone ${zone}`,
+});
+
+test("vacances : zones regroupées, dates de Paris, veille de la reprise", async () => {
+  const results = [
+    schoolRow("Vacances de Noël", "2026-12-18T23", "2027-01-03T23", "B"),
+    schoolRow("Vacances de Noël", "2026-12-18T23", "2027-01-03T23", "A"),
+    schoolRow("Vacances d'Été", "2027-01-05T22", "2027-08-31T22", "A", "Enseignants"),
+    schoolRow("Début des Vacances d'Été", "2027-01-06T22", "2027-01-06T22", "A"),
+    schoolRow("Vacances d'Hiver", "2027-02-05T23", "2027-02-21T23", "C"),
   ];
-  const urls = [];
-  const result = await fetchPageviews("fr", ["A", "B"], async (url) => {
-    urls.push(url);
-    return { ok: true, json: async () => pages[urls.length - 1] };
+  const at = (today) => fetchSchoolHolidays(today, async () => Response.json({ results }));
+  const winter = { name: "Vacances d'Hiver", start: "2027-02-06", end: "2027-02-21", zones: ["C"] };
+  assert.deepEqual(await at("2026-12-22"), {
+    current: [{ name: "Vacances de Noël", start: "2026-12-19", end: "2027-01-03", zones: ["A", "B"] }],
+    next: winter,
   });
-  assert.deepEqual([...result], [["A", { d: 1 }], ["B", { d: 2 }]]);
-  assert.match(urls[1], /pvipcontinue=B/);
-  await assert.rejects(fetchPageviews("fr", ["A"], async () => busy(429)), /429/);
+  assert.deepEqual(await at("2027-01-04"), { current: [], next: winter }); // jour de la reprise
+  await assert.rejects(fetchSchoolHolidays("2026-12-22", async () => new Response("", { status: 500 })), /500/);
 });
 
-test("repère les jours publiés à l'échelle de la langue", () => {
-  const source = (lang, titles, views) => ({ lang, titles: new Map(titles), views: new Map(views) });
-  const result = combine(["A", "B"], [
-    source("fr", [["A", "A"], ["B", "B"]], [["A", { d1: 1, d2: 1 }], ["B", { d1: 1, d2: 1 }]]),
-    // d2 : aucune vue pour A, mais publié puisque C en a.
-    source("en", [["A", "A en"], ["C", "C en"]], [["A en", { d1: 5, d2: null, d3: null }], ["C en", { d2: 3, d3: null }]]),
+test("prochain jour férié, aujourd'hui compris", async () => {
+  const at = (today) => fetchNextPublicHoliday(today, async () => Response.json({ "2027-01-01": "1er janvier", "2026-12-25": "Jour de Noël" }));
+  assert.deepEqual(await at("2026-12-25"), { date: "2026-12-25", name: "Jour de Noël" });
+  assert.deepEqual(await at("2026-12-26"), { date: "2027-01-01", name: "1er janvier" });
+  assert.equal(await at("2028-01-01"), undefined);
+});
+
+test("photos : lien vers la fiche du fichier, articles sans image ignorés", async () => {
+  const pages = [
+    { title: "A", pageimage: "Été_à_A.jpg", thumbnail: { source: "https://upload.wikimedia.org/a.jpg" } },
+    { title: "B" },
+  ];
+  const photos = await fetchPhotos(["A", "B"], async () => Response.json({ query: { pages } }));
+  assert.deepEqual([...photos], [
+    ["A", { src: "https://upload.wikimedia.org/a.jpg", page: "https://fr.wikipedia.org/wiki/Fichier:%C3%89t%C3%A9_%C3%A0_A.jpg" }],
   ]);
-  assert.deepEqual(result.get("A").map((l) => l.title), ["A", "A en"]);
-  assert.deepEqual([...result.get("A")[1].published].sort(), ["d1", "d2"]);
-  assert.deepEqual(result.get("B").map((l) => l.lang), ["fr"]);
-});
-
-test("une langue secondaire en panne est écartée, le français est requis", async () => {
-  const fake = (broken) => async (url) => {
-    const { hostname, searchParams } = new URL(url);
-    if (hostname.startsWith(broken)) return busy(503);
-    const title = searchParams.get("titles");
-    const page = searchParams.get("prop") === "langlinks"
-      ? { title, langlinks: [{ title: `${title} ${searchParams.get("lllang")}` }] }
-      : { title, pageviews: { d1: 10 } };
-    return { ok: true, json: async () => ({ query: { pages: [page] } }) };
-  };
-  const { places, failed } = await fetchAllLanguages(["A"], fake("de"));
-  assert.deepEqual(failed, ["de"]);
-  assert.deepEqual(places.get("A").map((l) => l.lang), ["fr", "en", "es", "it", "nl"]);
-  await assert.rejects(fetchAllLanguages(["A"], fake("fr")), /503/);
-});
-
-test("réessaie après un 429 et limite les appels simultanés", async () => {
-  let calls = 0;
-  let current = 0;
-  let peak = 0;
-  const { failed } = await fetchAllLanguages(["A"], async (url) => {
-    peak = Math.max(peak, ++current);
-    await new Promise((resolve) => setTimeout(resolve, 2));
-    current--;
-    if (++calls === 1) return busy(429);
-    const lang = new URL(url).searchParams.get("lllang");
-    const page = lang ? { title: "A", langlinks: [{ title: "A" }] } : { title: "A", pageviews: { d1: 1 } };
-    return Response.json({ query: { pages: [page] } });
-  });
-  assert.deepEqual(failed, []);
-  assert.equal(calls, 12); // 1 fr + 5 traductions + 5 langues + 1 nouvel essai
-  assert.equal(peak, 3);
 });

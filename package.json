@@ -8,8 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
-    "reference": "node scripts/update-reference.mjs",
-    "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/deploy.ps1"
+    "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/deploy.ps1",
+    "attendance": "node scripts/update-attendance.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4"

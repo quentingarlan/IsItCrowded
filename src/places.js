@@ -1,37 +1,33 @@
-// `article` : titre exact de la page sur fr.wikipedia.org (pas une redirection,
-// car les consultations sont comptées par titre). Coordonnées issues de Wikipédia.
+/** `method` : ce que mesurent les chiffres, affiché sur chaque fiche. */
+export const SOURCES = {
+  idfm: { name: "Île-de-France Mobilités", url: "https://data.iledefrance-mobilites.fr/", method: "Estimation d'après les billets validés dans les stations voisines" },
+  isere: { name: "Département de l'Isère", url: "https://opendata.isere.fr/explore/dataset/musees-departementaux-frequentation/", method: "Entrées réelles du site" },
+  orleans: { name: "Ville d'Orléans", url: "https://data.orleans-metropole.fr/explore/dataset/frequentation-par-heure/", method: "Entrées réelles du site" },
+  insee: { name: "Insee", url: "https://www.data.gouv.fr/datasets/frequentation-des-hebergements-touristiques", method: "Estimation d'après les hôtels du département" },
+};
+
+// Seulement les sites dont les données suivent vraiment les visiteurs (voir README).
+// `ids` : identifiants dans la source : station (idfm), numéro (isere), nom (orleans)
+// ou département (insee).
+// `closed` : jour de fermeture hebdomadaire (0 = lundi), jamais conseillé.
+// `article` : titre exact sur fr.wikipedia.org, pour la photo ; facultatif.
 export const places = [
-  { name: "Tour Eiffel", article: "Tour Eiffel", lat: 48.8583, lon: 2.2945 },
-  { name: "Mont-Saint-Michel", article: "Le Mont-Saint-Michel", lat: 48.636, lon: -1.5114 },
-  { name: "Musée du Louvre", article: "Musée du Louvre", lat: 48.8611, lon: 2.3358 },
-  { name: "Notre-Dame de Paris", article: "Cathédrale Notre-Dame de Paris", lat: 48.8531, lon: 2.3497 },
-  { name: "Arc de triomphe", article: "Arc de triomphe de l'Étoile", lat: 48.8738, lon: 2.295 },
-  { name: "Sacré-Cœur", article: "Basilique du Sacré-Cœur de Montmartre", lat: 48.8869, lon: 2.3431 },
-  { name: "Musée d'Orsay", article: "Musée d'Orsay", lat: 48.86, lon: 2.328 },
-  { name: "Panthéon", article: "Panthéon (Paris)", lat: 48.8462, lon: 2.3461 },
-  { name: "Château de Versailles", article: "Château de Versailles", lat: 48.8048, lon: 2.1204 },
-  { name: "Disneyland Paris", article: "Disneyland Paris", lat: 48.8706, lon: 2.7801 },
-  { name: "Château de Fontainebleau", article: "Château de Fontainebleau", lat: 48.4019, lon: 2.6981 },
-  { name: "Château de Chambord", article: "Château de Chambord", lat: 47.6161, lon: 1.5172 },
-  { name: "Château de Chenonceau", article: "Château de Chenonceau", lat: 47.3249, lon: 1.0703 },
-  { name: "Cathédrale de Chartres", article: "Cathédrale Notre-Dame de Chartres", lat: 48.4472, lon: 1.4874 },
-  { name: "Cathédrale de Reims", article: "Cathédrale Notre-Dame de Reims", lat: 49.2536, lon: 4.0339 },
-  { name: "Cathédrale de Strasbourg", article: "Cathédrale Notre-Dame de Strasbourg", lat: 48.5817, lon: 7.7506 },
-  { name: "Haut-Kœnigsbourg", article: "Château du Haut-Koenigsbourg", lat: 48.2495, lon: 7.3444 },
-  { name: "Puy du Fou", article: "Puy du Fou", lat: 46.8933, lon: -0.9321 },
-  { name: "Futuroscope", article: "Futuroscope", lat: 46.6692, lon: 0.369 },
-  { name: "Dune du Pilat", article: "Dune du Pilat", lat: 44.5899, lon: -1.2136 },
-  { name: "Cité de Carcassonne", article: "Cité de Carcassonne", lat: 43.2067, lon: 2.3636 },
-  { name: "Pont du Gard", article: "Pont du Gard", lat: 43.9472, lon: 4.5356 },
-  { name: "Palais des papes", article: "Palais des papes d'Avignon", lat: 43.9508, lon: 4.8075 },
-  { name: "Notre-Dame de la Garde", article: "Basilique Notre-Dame-de-la-Garde", lat: 43.2839, lon: 5.3712 },
-  { name: "Mont Blanc", article: "Mont Blanc", lat: 45.8326, lon: 6.8647 },
-  { name: "Lac d'Annecy", article: "Lac d'Annecy", lat: 45.8961, lon: 6.1444 },
-  { name: "Notre-Dame de Fourvière", article: "Basilique Notre-Dame de Fourvière", lat: 45.7624, lon: 4.8224 },
-  { name: "Rocamadour", article: "Rocamadour", lat: 44.8003, lon: 1.6186 },
-  { name: "Grotte de Lascaux", article: "Grotte de Lascaux", lat: 45.0536, lon: 1.17 },
-  { name: "Étretat", article: "Étretat", lat: 49.7072, lon: 0.2075 },
-  { name: "Alignements de Carnac", article: "Alignements de Carnac", lat: 47.5933, lon: -3.0797 },
-  { name: "Gorges du Verdon", article: "Gorges du Verdon", lat: 43.759, lon: 6.31 },
-  { name: "Viaduc de Millau", article: "Viaduc de Millau", lat: 44.0872, lon: 3.0208 },
+  { name: "Tour Eiffel", article: "Tour Eiffel", lat: 48.8583, lon: 2.2945, source: "idfm", ids: ["BIR-HAKEIM", "TROCADERO", "CHAMP DE MARS-TOUR EIFFEL"] },
+  { name: "Musée du Louvre", article: "Musée du Louvre", lat: 48.8611, lon: 2.3358, source: "idfm", ids: ["PALAIS-ROYAL"], closed: 1 },
+  { name: "Notre-Dame de Paris", article: "Cathédrale Notre-Dame de Paris", lat: 48.8531, lon: 2.3497, source: "idfm", ids: ["CITE"] },
+  { name: "Sacré-Cœur", article: "Basilique du Sacré-Cœur de Montmartre", lat: 48.8869, lon: 2.3431, source: "idfm", ids: ["FUNICULAIRE"] },
+  { name: "Musée d'Orsay", article: "Musée d'Orsay", lat: 48.86, lon: 2.328, source: "idfm", ids: ["MUSEE D'ORSAY", "SOLFERINO"], closed: 0 },
+  { name: "Château de Versailles", article: "Château de Versailles", lat: 48.8048, lon: 2.1204, source: "idfm", ids: ["VERSAILLES RG", "VERSAILLES CH", "VERSAILLES RD"], closed: 0 },
+  { name: "Disneyland Paris", article: "Disneyland Paris", lat: 48.8706, lon: 2.7801, source: "idfm", ids: ["M.L.V.CHESSY"] },
+  { name: "Parc floral d'Orléans", article: "Parc floral de la Source", lat: 47.8475, lon: 1.9378, source: "orleans", ids: ["PARC FLORAL DE LA SOURCE"] },
+  { name: "Hôtel Groslot (Orléans)", article: "Hôtel Groslot", lat: 47.9027, lon: 1.9081, source: "orleans", ids: ["HOTEL GROSLOT"] },
+  { name: "Maison de Jeanne d'Arc (Orléans)", lat: 47.9009, lon: 1.9027, source: "orleans", ids: ["MAISON DE JEANNE D'ARC"], closed: 0 },
+  { name: "Musée de la Révolution française (Vizille)", article: "Musée de la Révolution française", lat: 45.0755, lon: 5.7731, source: "isere", ids: ["392906"] },
+  { name: "Musée de Saint-Antoine-l'Abbaye", article: "Abbaye de Saint-Antoine", lat: 45.176, lon: 5.2172, source: "isere", ids: ["134787"] },
+  { name: "Musée Arcabas en Chartreuse", article: "Musée Arcabas en Chartreuse", lat: 45.3231, lon: 5.8064, source: "isere", ids: ["201270"] },
+  { name: "Musée Hector-Berlioz", article: "Musée Hector-Berlioz", lat: 45.3933, lon: 5.2611, source: "isere", ids: ["113920"] },
+  { name: "Mont-Saint-Michel", article: "Mont Saint-Michel", lat: 48.636, lon: -1.5115, source: "insee", ids: ["50"] },
+  { name: "Château de Chambord", article: "Château de Chambord", lat: 47.6161, lon: 1.5172, source: "insee", ids: ["41"] },
+  { name: "Cité de Carcassonne", article: "Cité de Carcassonne", lat: 43.2067, lon: 2.3636, source: "insee", ids: ["11"] },
+  { name: "Pont du Gard", article: "Pont du Gard", lat: 43.9472, lon: 4.5356, source: "insee", ids: ["30"] },
 ];

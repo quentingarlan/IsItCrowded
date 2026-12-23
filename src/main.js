@@ -1,22 +1,25 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
-import { places } from "./places.js";
-import reference from "./reference.json";
-import { formatDay, sparkline } from "./sparkline.js";
-import { analyze, LEVELS } from "./stats.js";
-import { fetchAllLanguages } from "./wikipedia.js";
+import { calmestDays, calmestMonths, LEVELS, levelOf } from "./attendance.js";
+import attendance from "./attendance.json";
+import { barChart, describeRatio } from "./chart.js";
+import { formatDay, formatMonthYear, monthName, weekdayName } from "./dates.js";
+import { fetchNextPublicHoliday, fetchSchoolHolidays, parisDay } from "./holidays.js";
+import { fetchPhotos } from "./photos.js";
+import { places, SOURCES } from "./places.js";
 
-const UNKNOWN = { label: "Données indisponibles", icon: "?" };
-const statusEl = document.querySelector("#status");
-const retryEl = document.querySelector("#retry");
 const listEl = document.querySelector("#places");
+const monthEl = document.querySelector("#month");
+const list = new Intl.ListFormat("fr-FR");
+const today = parisDay(Date.now());
+let photos = new Map(); // titre français -> photo
 
 const map = L.map("map");
 map.fitBounds(places.map((p) => [p.lat, p.lon]), { padding: [30, 30] });
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Données : Wikipédia',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 const markers = L.layerGroup().addTo(map);
 
@@ -27,45 +30,13 @@ function el(tag, className, text) {
   return node;
 }
 
-const badge = (key, level) => el("span", `badge ${key}`, level.icon);
+const badge = (key) => el("span", `badge ${key}`, LEVELS[key].icon);
 
 function formatChange(ratio) {
-  if (ratio >= 2) return `× ${ratio.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
+  if (ratio == null) return "–";
+  if (ratio === 0) return "fermé";
   const percent = Math.round((ratio - 1) * 100);
   return `${percent > 0 ? "+" : ""}${percent} %`;
-}
-
-function popup(place, stats, level) {
-  const root = el("div", "popup");
-  root.append(el("h2", null, place.name), el("p", "level", level.label));
-  if (stats) {
-    root.append(
-      el("p", null, `${formatChange(stats.ratio)} sur 7 jours, par rapport à une semaine habituelle de l'année`),
-      sparkline(stats.series),
-    );
-    const links = el("p", "links");
-    links.append(el("span", null, "Vues sur 7 jours :"));
-    for (const { lang, title, views } of stats.byLanguage) {
-      links.append(externalLink(`${lang.toUpperCase()} ${views.toLocaleString("fr-FR")}`, statsUrl(lang, title)));
-    }
-    root.append(links);
-  }
-  const article = encodeURIComponent(place.article.replaceAll(" ", "_"));
-  root.append(externalLink("Voir l'article", `https://fr.wikipedia.org/wiki/${article}`));
-  return root;
-}
-
-function statsUrl(lang, title) {
-  // Mêmes critères que l'appli : lecteurs humains, tous appareils, 60 jours.
-  const params = new URLSearchParams({
-    project: `${lang}.wikipedia.org`,
-    platform: "all-access",
-    agent: "user",
-    redirects: "0",
-    range: "latest-60",
-    pages: title.replaceAll(" ", "_"),
-  });
-  return `https://pageviews.wmcloud.org/?${params}`;
 }
 
 function externalLink(text, href) {
@@ -76,64 +47,147 @@ function externalLink(text, href) {
   return link;
 }
 
-function render({ places: data, failed }) {
-  const rows = places
-    .map((place) => ({ place, stats: analyze(data.get(place.article), reference.views[place.article], reference.end) }))
-    // Les plus calmes d'abord ; les lieux sans données à la fin.
-    .sort((a, b) => (a.stats?.ratio ?? Number.MAX_VALUE) - (b.stats?.ratio ?? Number.MAX_VALUE));
+function sourceNote({ source }) {
+  const { name, url } = SOURCES[source];
+  const { start, end } = attendance.periods[source];
+  const note = el("p", "note", `Données de ${formatMonthYear(start)} à ${formatMonthYear(end)}. Source : `);
+  note.append(externalLink(name, url), ". Vérifiez les dates d'ouverture.");
+  return note;
+}
 
+function photoFigure({ src, page }, name) {
+  const figure = el("figure", "photo");
+  const image = el("img");
+  image.alt = name;
+  image.addEventListener("error", () => figure.remove());
+  image.src = src;
+  const caption = el("figcaption");
+  caption.append(externalLink("Photo : auteur et licence", page));
+  figure.append(image, caption);
+  return figure;
+}
+
+function popup(place, month) {
+  const { months, days } = attendance.places[place.name];
+  const calmMonths = calmestMonths(months);
+  const closing = place.closed == null ? "" : ` Fermé le ${weekdayName(place.closed)}.`;
+  const root = el("div", "popup");
+  const photo = photos.get(place.article);
+  if (photo) root.append(photoFigure(photo, place.name));
+  root.append(
+    el("h2", null, place.name),
+    el("p", "level", `En ${monthName(month)} : ${describeRatio(months[month])}`),
+    // En tête de fiche : les sites ne se mesurent pas tous pareil.
+    el("p", "note", `${SOURCES[place.source].method}.`),
+    barChart({
+      title: "Quel mois ?",
+      advice: calmMonths.length
+        ? `Les plus calmes : ${list.format(calmMonths.map((m) => monthName(m)))}.`
+        : "Peu d'écart d'un mois à l'autre.",
+      ratios: months,
+      calm: calmMonths,
+      name: monthName,
+    }),
+  );
+  // Certaines sources ne publient que des totaux mensuels.
+  if (days) {
+    const calmDays = calmestDays(days, place.closed);
+    const advice = calmDays.length
+      ? `Les plus calmes : ${list.format(calmDays.map((d) => weekdayName(d)))}.`
+      : "Peu d'écart d'un jour à l'autre.";
+    root.append(barChart({ title: "Quel jour ?", advice: advice + closing, ratios: days, calm: calmDays, name: weekdayName, closed: place.closed }));
+  }
+  root.append(sourceNote(place));
+  return root;
+}
+
+function render() {
+  const month = Number(monthEl.value);
+  // Les plus calmes d'abord ; les sites fermés ou sans donnée ce mois-là à la fin.
+  const rows = places
+    .map((place) => ({ place, ratio: attendance.places[place.name].months[month] }))
+    .sort((a, b) => (a.ratio || Number.MAX_VALUE) - (b.ratio || Number.MAX_VALUE));
+
+  // Garde ouverte la fiche consultée quand on change de mois.
+  const opened = markers.getLayers().find((m) => m.isPopupOpen())?.options.place;
   markers.clearLayers();
   listEl.replaceChildren();
-  rows.forEach(({ place, stats }, rank) => {
-    const key = stats?.level ?? "unknown";
-    const level = LEVELS[key] ?? UNKNOWN;
+  rows.forEach(({ place, ratio }, rank) => {
+    const key = levelOf(ratio);
+    const label = LEVELS[key].label;
     const marker = L.marker([place.lat, place.lon], {
-      icon: L.divIcon({ className: "", html: badge(key, level), iconSize: [28, 28] }),
-      title: `${place.name} – ${level.label}`,
-      alt: `${place.name} – ${level.label}`,
+      icon: L.divIcon({ className: "", html: badge(key), iconSize: [28, 28] }),
+      place,
+      title: `${place.name} – ${label}`,
+      alt: `${place.name} – ${label}`,
       zIndexOffset: (rows.length - rank) * 100, // même priorité que la liste
     })
-      .bindPopup(() => popup(place, stats, level), { minWidth: 250 })
+      .bindPopup(() => popup(place, month), { minWidth: 250, maxHeight: Math.max(120, map.getSize().y - 70) }) // défile si la carte est petite
       .addTo(markers);
+    if (place === opened) marker.openPopup();
 
     const button = el("button");
     button.type = "button";
-    button.title = level.label;
-    button.append(badge(key, level), el("span", "name", place.name), el("span", "change", stats ? formatChange(stats.ratio) : "–"));
+    button.title = label;
+    button.append(badge(key), el("span", "name", place.name), el("span", "change", formatChange(ratio)));
     button.addEventListener("click", () => {
-      map.setView([place.lat, place.lon], Math.max(map.getZoom(), 12));
+      // Sans animation, sinon elle annule le recentrage de la carte sur la fiche.
+      map.setView([place.lat, place.lon], Math.max(map.getZoom(), 13), { animate: false });
       marker.openPopup();
     });
     const item = el("li");
     item.append(button);
     listEl.append(item);
   });
-
-  const latest = rows.map((r) => r.stats).find(Boolean);
-  statusEl.textContent = latest
-    ? `Du ${formatDay(latest.start)} au ${formatDay(latest.end)}, comparé au reste de l'année.`
-    : "Aucune donnée disponible.";
-  if (failed.length) {
-    statusEl.textContent += ` Langues indisponibles : ${failed.join(", ").toUpperCase()}.`;
-  }
 }
 
-async function load() {
-  retryEl.hidden = true;
-  statusEl.textContent = "Chargement…";
+/** Sans photo, la fiche reste complète. */
+async function loadPhotos() {
   try {
-    render(await fetchAllLanguages(places.map((p) => p.article)));
+    photos = await fetchPhotos(places.flatMap((p) => p.article ?? []));
+    // Une fiche déjà ouverte reçoit sa photo.
+    markers.getLayers().find((m) => m.isPopupOpen())?.closePopup().openPopup();
   } catch (error) {
-    console.error(error);
-    statusEl.textContent = "Impossible de charger les données Wikipédia.";
-    retryEl.hidden = false;
+    console.warn("Photos indisponibles :", error);
   }
 }
 
-for (const [key, level] of Object.entries(LEVELS)) {
-  const item = el("li");
-  item.append(badge(key, level), el("span", null, level.label));
-  document.querySelector("#legend").append(item);
+/** Vacances et jours fériés ; masqué si les deux sources échouent. */
+async function loadCalendar() {
+  const [school, holiday] = await Promise.allSettled([fetchSchoolHolidays(today), fetchNextPublicHoliday(today)]);
+  const lines = [];
+  const add = (label, text) => {
+    const item = el("li");
+    item.append(el("strong", null, label), ` ${text}`);
+    lines.push(item);
+  };
+  const zones = (p) => (p.zones.length === 3 ? "toutes zones" : `zone${p.zones.length > 1 ? "s" : ""} ${p.zones.join(" et ")}`);
+  if (school.status === "fulfilled") {
+    const { current, next } = school.value;
+    for (const p of current) add("En ce moment :", `${p.name}, jusqu'au ${formatDay(p.end)} (${zones(p)})`);
+    if (next) add("Prochaines vacances :", `${next.name}, dès le ${formatDay(next.start)} (${zones(next)})`);
+  } else console.warn("Vacances scolaires indisponibles :", school.reason);
+  if (holiday.status === "fulfilled") {
+    const day = holiday.value;
+    if (day) add(day.date === today ? "Férié aujourd'hui :" : "Prochain jour férié :", day.date === today ? day.name : `${day.name}, ${formatDay(day.date)}`);
+  } else console.warn("Jours fériés indisponibles :", holiday.reason);
+  document.querySelector("#calendar ul").replaceChildren(...lines);
+  document.querySelector("#calendar").hidden = !lines.length;
 }
-retryEl.addEventListener("click", load);
-load();
+
+for (let month = 0; month < 12; month++) monthEl.add(new Option(monthName(month), month));
+monthEl.value = Number(today.slice(5, 7)) - 1;
+monthEl.addEventListener("change", render);
+document.querySelector("#legend").replaceChildren(
+  ...Object.entries(LEVELS).map(([key, { label }]) => {
+    const item = el("li");
+    item.append(badge(key), el("span", null, label));
+    return item;
+  }),
+);
+document.querySelector("#sources").append(
+  ...Object.values(SOURCES).flatMap(({ name, url }, i) => [i ? ", " : "", externalLink(name, url)]),
+);
+render();
+loadPhotos();
+loadCalendar();

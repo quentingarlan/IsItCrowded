@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Crowded – Carte des sites touristiques les plus calmes en France</title>
+    <title>Crowded – Quand visiter 18 sites touristiques en France au calme ?</title>
     <meta
       name="description"
-      content="Tour Eiffel, Mont-Saint-Michel, Louvre… Une carte de France montre quels sites touristiques suscitent plus ou moins d'intérêt que d'habitude, d'après Wikipédia."
+      content="Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France."
     />
     <link rel="canonical" href="https://isitcrowded.sitedemalade.com/" />
 
@@ -14,15 +14,15 @@
     <meta property="og:site_name" content="Crowded" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:url" content="https://isitcrowded.sitedemalade.com/" />
-    <meta property="og:title" content="Quels sites touristiques sont plus calmes que d'habitude ?" />
+    <meta property="og:title" content="Quand visiter les sites touristiques français au calme ?" />
     <meta
       property="og:description"
-      content="La carte de France des sites touristiques qui attirent plus ou moins l'attention que d'habitude, d'après Wikipédia."
+      content="Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France."
     />
     <meta property="og:image" content="https://isitcrowded.sitedemalade.com/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Crowded, la carte des sites touristiques français" />
+    <meta property="og:image:alt" content="Crowded, quand visiter les sites touristiques français au calme" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <script type="application/ld+json">
@@ -31,7 +31,7 @@
         "@type": "WebApplication",
         "name": "Crowded",
         "url": "https://isitcrowded.sitedemalade.com/",
-        "description": "Carte des sites touristiques français qui suscitent plus ou moins d'intérêt que d'habitude, d'après les consultations de Wikipédia.",
+        "description": "Tour Eiffel, Louvre, Versailles, Mont-Saint-Michel, Chambord, Carcassonne… Les mois et les jours les plus calmes pour visiter 18 sites touristiques en France.",
         "applicationCategory": "TravelApplication",
         "operatingSystem": "Web",
         "inLanguage": "fr",
@@ -45,18 +45,25 @@
     <aside>
       <header>
         <h1><img src="/icon.svg" alt="" width="36" height="36" />Crowded</h1>
-        <p>
-          Quels sites touristiques attirent plus l'attention que d'habitude ?
-        </p>
+        <p>Quand visiter les sites touristiques français au calme ?</p>
         <p class="note">
-          Indicateur indirect : consultations des pages Wikipédia en 6 langues
-          (le français compte triple), pas le nombre de visiteurs sur place.
+          Profil des années passées, pas du temps réel. Entrées réelles à Orléans
+          et en Isère ; ailleurs, estimation d'après les stations voisines ou les
+          hôtels du département.
         </p>
       </header>
+      <section id="calendar" hidden>
+        <h2>Vacances et jours fériés</h2>
+        <ul></ul>
+        <p class="note">Plus de monde probable sur place. Sources : Éducation nationale, api.gouv.fr.</p>
+      </section>
+      <label id="when">Quand y aller ? <select id="month"></select></label>
       <ul id="legend" aria-label="Légende"></ul>
-      <p id="status" role="status">Chargement…</p>
-      <button id="retry" type="button" hidden>Réessayer</button>
       <ol id="places"></ol>
+      <p class="note">
+        Écart avec la moyenne de chaque site, pas un nombre de visiteurs.
+        Données ouvertes (ODbL, Etalab) : <span id="sources"></span>.
+      </p>
       <noscript>Cette carte a besoin de JavaScript pour s'afficher.</noscript>
     </aside>
     <main id="map" aria-label="Carte des sites touristiques"></main>
